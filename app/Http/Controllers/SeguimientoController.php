@@ -680,11 +680,17 @@ class SeguimientoController extends Controller
     $seguimiento->setRelation('roedores', $seguimiento->roedores->sort($ordenarPorMapaEIdentificador)->values());
     $seguimiento->setRelation('insectocutores', $seguimiento->insectocutores->sort($ordenarPorMapaEIdentificador)->values());
 
-    // Siguiente tarea del cronograma del mismo almacén y tipo.
+    // Próxima evaluación: primera tarea del cronograma (mismo almacén y tipo) con
+    // fecha posterior a la del servicio. Se ordena por FECHA, no por id, porque las
+    // tareas pueden crearse fuera de orden, y se parte de la fecha real del servicio
+    // (created_at, la "FECHA" del PDF) y no de la tarea ligada, por si se ligó la
+    // tarea equivocada. Se excluye la propia tarea por si el servicio se adelantó.
     $cronograma = Cronograma::query()
       ->where('almacen_id', $seguimiento->almacen_id)
       ->where('tipo_seguimiento_id', $seguimiento->tipo_seguimiento_id)
-      ->where('id', '>', $seguimiento->cronograma_id)
+      ->when($seguimiento->cronograma_id, fn($q, $id) => $q->whereKeyNot($id))
+      ->whereDate('date', '>', $seguimiento->created_at->toDateString())
+      ->orderBy('date')
       ->orderBy('id')
       ->first();
 
